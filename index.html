@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bench Depth • Fearless draft</title><style>*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;color:#152e3e;background:#f1f4f7;margin:0 auto;padding:clamp(12px,3vw,40px);max-width:980px}h1{font-size:clamp(25px,5vw,43px);letter-spacing:-1px;margin:10px 0}h2{font-size:20px}small,label{font-size:13px;color:#425c70}strong{font:700 14px monospace;letter-spacing:2px;color:#08615d}section,article{background:white;padding:18px;border-radius:14px;margin:14px 0;border:1px solid #dce3eb}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}button,select,input,textarea{font:inherit;max-width:100%;background:#fff;border:1px solid #afbec9;padding:9px;border-radius:8px;color:inherit}button{cursor:pointer;background:#0b5956;color:white;border:none}button:hover{filter:brightness(1.2)}button:disabled{opacity:.45}output,pre{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border-radius:12px;background:#112e42;color:#e6fff6;margin:12px 0;font:15px/1.6 system-ui}input[type=time]{width:120px}label{display:grid;gap:4px}em{color:#9f350c;font-style:normal}details{padding:10px 0}</style><body><strong>BENCH DEPTH   /   FEARLESS DRAFT</strong><h1>What does this pick cost us?</h1><p>Both teams lose access to every previous pick. Check the next map before committing the current one.</p><section><div class="row"><b>Cedar vs Rowan</b><button id=demo>Load game 3</button><button id=clear>New series</button><button id=undo>Undo map</button></div><pre id=history></pre><label>Current bans · comma separated<input id=bans value="Slate"></label><p id=choices></p><details open><summary>Customize each role’s pool</summary><p>Enter one comma-separated list per role, from Top to Support. Current edits are kept until you reload this page.</p><textarea id=pool rows=6 style="width:100%" aria-label="Role pools"></textarea><button id=load>Apply pools and refill current map</button><p id=warning></p></details><div id=grid></div><output id=out></output><details open><summary>Backup plan · available substitutions</summary><p id=reserves></p></details><button id=commit>Commit map</button></section><section><h2>Audit a name</h2><input aria-label="Check selection" id=check value="Quartz"><p id=reason></p><button id=export>Save series</button></section><small>Custom picks outside a pool are allowed. Shared flex choices can appear in more than one role. Each reserve count is independent. Synthetic example · Edit names to match your scrim pool. No Riot assets or API. The depth meter counts reserves in the example pools only.</small>
+<script>
+const $=id=>document.getElementById(id),roles=['Top','Jungle','Mid','Bot','Support'],teams=['Cedar','Rowan'],pools=roles.map((_,i)=>['Quartz','Lumen','Harbor','Violet','Slate'].map((a,j)=>i===0?a:a+'-'+i).concat(['Birch','Ash','Rain','Sky','Ice'].map(a=>a+'-'+i)))
+const norm=x=>x.trim().toLowerCase(),read=()=>Array.from(document.querySelectorAll('#grid input'),e=>e.value.trim())
+let hist=[]
+$('pool').value=pools.map(p=>p.join(', ')).join('\n')
+$('load').onclick=()=>{
+ const rows=$('pool').value.trim().split('\n').map(line=>line.split(',').map(x=>x.trim()).filter(Boolean))
+ if(rows.length!==5||rows.some(p=>p.length<2||p.length>60||new Set(p.map(norm)).size!==p.length)){
+ $('warning').textContent='Use five lines of 2–60 unique entries each.';return}
+ pools.splice(0,5,...rows);$('warning').textContent='Pools updated.';draw()
+}
+function blocked(name){
+ let reasons=[];hist.forEach((map,j)=>map.forEach((v,i)=>{if(norm(v)===norm(name))reasons.push('G'+(j+1)+' · '+teams[i%2]+' / '+roles[Math.floor(i/2)])}))
+ if($('bans').value.split(',').map(norm).includes(norm(name))&&norm(name))reasons.push('Current ban')
+ return reasons
+}
+function update(){
+ let draft=read(),names=draft.map(norm),issues=[],depth=[]
+ draft.forEach((v,i)=>{let problems=v?blocked(v):['Empty slot'];if(v&&names.indexOf(names[i])!==i)problems.push('Repeated this map')
+ if(problems.length)issues.push((v||roles[Math.floor(i/2)])+' → '+problems.join(', '))})
+ pools.forEach((pool,i)=>depth.push(roles[i]+' '+pool.filter(v=>!hist.flat().map(norm).includes(norm(v))&&!names.includes(norm(v))).length))
+ $('reserves').replaceChildren()
+ pools.forEach((pool,i)=>{
+ const row=document.createElement('div');row.className='row';row.style.margin='8px 0'
+ const remaining=pool.filter(v=>!blocked(v).length&&!names.includes(norm(v)))
+ row.textContent=roles[i]+' · '+remaining.length+' now'
+ remaining.slice(0,3).forEach(v=>{
+ const btn=document.createElement('button');btn.textContent='Cedar → '+v
+ btn.onclick=()=>{document.querySelectorAll('#grid input')[i*2].value=v;update()};row.append(btn)})
+ $('reserves').append(row)})
+ $('out').textContent=(issues.length?issues.join('\n'):'No conflicts · legal in this ruleset')+'\nNext map reserves  /  '+depth.join(' · ')
+ $('commit').disabled=!!issues.length||hist.length>=5
+ $('reason').textContent=blocked($('check').value).join(' / ')||'Not locked by completed maps or current bans'
+}
+function draw(){
+ $('history').textContent=hist.map((m,i)=>'Game '+(i+1)+'   '+m.join('  ·  ')).join('\n')||'Fresh series'
+ $('grid').replaceChildren();$('choices').textContent=hist.length===5?'Series closed':'Game '+(hist.length+1)+'  /  Cedar vs Rowan'
+ if(hist.length<5)roles.forEach((role,i)=>{let el=document.createElement('div');el.className='row';el.style.margin='10px 0';let available=pools[i].filter(n=>!blocked(n).length)
+ teams.forEach((team,j)=>{let l=document.createElement('label');l.textContent=team+'  /  '+role;let inp=document.createElement('input');inp.value=available[j]||'';l.append(inp);el.append(l)})
+ $('grid').append(el)})
+ $('undo').disabled=!hist.length;update()
+}
+$('demo').onclick=()=>{hist=[0,2].map(k=>pools.flatMap(p=>p.slice(k,k+2)));$('bans').value='Slate';draw()}
+$('clear').onclick=()=>{hist=[];$('bans').value='';draw()};$('undo').onclick=()=>{hist.pop();draw()}
+$('commit').onclick=()=>{hist.push(read());$('bans').value='';draw()}
+$('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(hist)]));a.download='maps.json';a.click()}
+document.addEventListener('input',update);$('demo').click()
+</script></body></html>
